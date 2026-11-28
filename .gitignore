@@ -26,6 +26,7 @@
 !/agents/human_agent.py
 !/agents/student_agent.py
 !/agents/student_agent_2.py
+!/agents/student_agent_new.py
 
 !/testing/
 /testing/*

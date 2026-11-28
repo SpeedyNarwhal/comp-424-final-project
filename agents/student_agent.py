@@ -11,7 +11,7 @@ import json
 MAX_DEPTH = 10
 WIN = 10 ** 6   # score heuristic value
 THREAT_SCORE = WIN / 10
-MARGIN = 0.2    # TODO: establish a good margin (do this at the end)
+TIME_BUDGETS = (1.99, 1.90, 1.80)
 PIECE_WEIGHT = (1, 3, 6)  # for small, medium & large pieces in reserve, we can tweak this later
 
 class SearchTimeout(Exception): pass
@@ -91,6 +91,7 @@ class StudentAgent(Agent):
         super().__init__()
         self.name = "StudentAgent"
         self.turn_count = 0
+        self.time_overruns = 0
 
         # TODO: Take advantage of this 30 seconds to set up agent
 
@@ -119,7 +120,8 @@ class StudentAgent(Agent):
         def sortKey(move):
             return -cellVal[move.dest]
 
-        deadline = start + STEP_TIME_LIMIT - MARGIN
+        time_budget = TIME_BUDGETS[self.time_overruns]
+        deadline = start + time_budget
         def check_time():
             if time.perf_counter() >= deadline: raise SearchTimeout()
 
@@ -129,10 +131,20 @@ class StudentAgent(Agent):
 
             def biggest_piece(player):
                 """Return size of the biggest piece <player> can still place."""
-                usable = [size for size in (SMALL, MEDIUM, LARGE)
-                          if reserves[player, size] > 0]
-                if ALLOW_MOVES: # movable top pieces on board
-                    usable += sizes[owners == player].tolist()
+                usable = []
+
+                for size in (SMALL, MEDIUM, LARGE):
+                    has_destination = np.any((owners != OBSTACLE) & (sizes < size))
+
+                    # Reserves that can be moved somewhere
+                    if reserves[player, size] > 0 and has_destination:
+                        usable.append(size)
+
+                    # Board pieces that can be moved somewhere
+                    if ALLOW_MOVES and has_destination:
+                        if np.any((owners == player) & (sizes == size)):
+                            usable.append(size)
+
                 return max(usable, default=-1) # -1 if no valid moves
 
             biggest_pieces = {player: biggest_piece(player), opponent: biggest_piece(opponent)}
@@ -365,7 +377,7 @@ class StudentAgent(Agent):
             "chosen_move_depth": best_move_depth,
             "timed_out": timed_out,
 
-            "time_budget_s": round(STEP_TIME_LIMIT - MARGIN, 6),
+            "time_budget_s": round(time_budget, 6),
             "elapsed_s": round(time.perf_counter() - start, 6),
 
             "chosen_move": repr(chosen_move),
@@ -376,5 +388,11 @@ class StudentAgent(Agent):
         }
 
         print("SEARCH_STATS " + json.dumps(search_record), flush=True)
+
+        # Check if we got a time strike
+        step_elapsed = time.perf_counter() - start
+
+        if step_elapsed > STEP_TIME_LIMIT:
+            self.time_overruns = min(self.time_overruns + 1, len(TIME_BUDGETS) - 1)
 
         return chosen_move
