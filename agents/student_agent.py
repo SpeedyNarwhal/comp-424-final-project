@@ -10,6 +10,7 @@ import json
 
 MAX_DEPTH = 10
 WIN = 10 ** 6   # score heuristic value
+THREAT_SCORE = WIN / 10
 MARGIN = 0.2    # TODO: establish a good margin (do this at the end)
 PIECE_WEIGHT = (1, 3, 6)  # for small, medium & large pieces in reserve, we can tweak this later
 
@@ -109,6 +110,15 @@ class StudentAgent(Agent):
         root_ply = 2 * self.turn_count + player - 1
         self.turn_count += 1
 
+        # Move ordering: prioritize cells that are part of more live lines (no obstacle)
+        ownersIni, _ =  top_view(board)
+        livelines = [line for line in LINES if all(ownersIni[r, c] != OBSTACLE for r, c in line)]
+        cellVal = {(row, col): sum((row, col) in line for line in livelines)
+                   for row in range(BOARD_SIZE) for col in range(BOARD_SIZE)}
+
+        def sortKey(move):
+            return -cellVal[move.dest]
+
         deadline = start + STEP_TIME_LIMIT - MARGIN
         def check_time():
             if time.perf_counter() >= deadline: raise SearchTimeout()
@@ -138,7 +148,7 @@ class StudentAgent(Agent):
                         # a coverable piece is slightly less valuable
                         value += 1 if size >= biggest_pieces[opponent] else 0.75 # can tweak later
                         count += 1
-                return 10 ** value, count
+                return (10 ** value if count else 0), count
 
             score = 0
             pThreats = 0
@@ -152,8 +162,6 @@ class StudentAgent(Agent):
 
                     if playerScore > 0 and playerCount == WIN_LENGTH - 1: pThreats += 1
                     if oppScore > 0 and oppCount == WIN_LENGTH - 1: oThreats += 1
-
-            THREAT_SCORE = WIN / 10
 
             if current == player:
                 if pThreats: score += THREAT_SCORE
@@ -190,7 +198,7 @@ class StudentAgent(Agent):
 
             check_time()
             valid_moves = get_valid_moves(board, reserves, current_player)
-            # TODO: Order moves to paximize pruning
+            valid_moves.sort(key=sortKey)
 
             check_time()
             if depth == 0 or not valid_moves:
@@ -243,7 +251,7 @@ class StudentAgent(Agent):
             timed_out = False
 
             root_moves = get_valid_moves(board, reserves, player)
-
+            root_moves.sort(key=sortKey) # static order first
             root_moves.sort(key=lambda m: available_scores.get(repr(m), (None, -np.inf, depth))[1], reverse=True)
 
             stats["root_legal_moves"] = len(root_moves)
@@ -304,7 +312,7 @@ class StudentAgent(Agent):
         timed_out = False
         available_scores = {}
 
-        for depth in range(2, MAX_DEPTH + 1):
+        for depth in range(1, MAX_DEPTH + 1):
             iteration_start = time.perf_counter()
             stats = make_iteration_stats(depth)
             attempted_depth = depth
@@ -329,10 +337,11 @@ class StudentAgent(Agent):
             else:
                 # Depth didnt complete, only use result if better than previous depth's best move
                 timed_out = True
-
-                if available_scores:
-                    best_move, best_val, best_move_depth = max(available_scores.values(), key=lambda x: x[1])
-
+                # pick best move among completed root moves at current depth, already sorted
+                if move is not None:
+                    best_move, best_val, best_move_depth = move, val, depth
+                # if available_scores:
+                #     best_move, best_val, best_move_depth = max(available_scores.values(), key=lambda x: x[1])
                 stats["completed"] = False
 
             finalize_iteration_stats(stats, iteration_start)
