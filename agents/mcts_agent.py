@@ -234,7 +234,7 @@ class Node:
         self.result = result
 
 
-@register_agent("student_agent")
+@register_agent("mcts_agent")
 class MCTSAgent(Agent):
     """Runs ITERATIONS rounds of select / expand / random rollout / backpropagate, then plays the
     most visited move. A move that wins at once is always played, and is always taken in rollouts."""

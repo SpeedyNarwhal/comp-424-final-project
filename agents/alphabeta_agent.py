@@ -162,7 +162,7 @@ class _OutOfTime(Exception):
     pass
 
 
-@register_agent("student_agent")
+@register_agent("alphabeta_agent")
 class AlphaBetaAgent(Agent):
     """Searches MAX_DEPTH plies with alpha-beta pruning and scores the leaves with evaluate()."""
 

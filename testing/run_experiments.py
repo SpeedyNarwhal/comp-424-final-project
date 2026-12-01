@@ -88,6 +88,7 @@ def run_simulation(player, opponent, num_runs, seed):
         "--autoplay_runs", str(num_runs),
         "--strict",
         "--json", str(output_file),
+        #"--display",
     ])
 
     # The first agent named in the experiment is the focal agent for analysis
@@ -101,7 +102,7 @@ def run_simulation(player, opponent, num_runs, seed):
 if __name__ == "__main__":
     
     seed = random.randint(0, 10000)
-    num_runs = 20
+    num_runs = 6
 
-    run_simulation("student_agent", "student_agent_2", num_runs=num_runs, seed=8345)
+    run_simulation("student_agent", "mcts_agent", num_runs=num_runs, seed=seed)
 
