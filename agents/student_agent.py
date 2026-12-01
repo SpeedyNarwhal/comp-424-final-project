@@ -11,7 +11,7 @@ import json
 MAX_DEPTH = 10
 WIN = 10 ** 6   # score heuristic value
 THREAT_SCORE = WIN / 10
-TIME_BUDGETS = (1.99, 1.90, 1.80)
+TIME_BUDGETS = (1.99, 1.95, 1.90)
 PIECE_WEIGHT = (1, 3, 6)  # for small, medium & large pieces in reserve, we can tweak this later
 
 class SearchTimeout(Exception): pass
@@ -141,7 +141,9 @@ class StudentAgent(Agent):
                     return 0
 
             check_time()
+            if depth == 0: return evaluate(board, reserves, player, opponent, current_player)
             valid_moves = get_valid_moves(board, reserves, current_player)
+            if not valid_moves: return evaluate(board, reserves, player, opponent, current_player)
             valid_moves.sort(key=sortKey)
 
             check_time()
