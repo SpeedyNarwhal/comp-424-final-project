@@ -111,6 +111,8 @@ class StudentAgent(Agent):
         root_ply = 2 * self.turn_count + player - 1
         self.turn_count += 1
 
+        immediate_win_found = False
+
         # Move ordering: prioritize cells that are part of more live lines (no obstacle)
         ownersIni, _ =  top_view(board)
         livelines = [line for line in LINES if all(ownersIni[r, c] != OBSTACLE for r, c in line)]
@@ -209,19 +211,19 @@ class StudentAgent(Agent):
                     return 0
 
             check_time()
-            valid_moves = get_valid_moves(board, reserves, current_player)
-            valid_moves.sort(key=sortKey)
-
-            check_time()
-            if depth == 0 or not valid_moves:
+            if depth == 0:
                 stats["evaluation_leaves"] += 1
-
-                if depth == 0:
-                    stats["depth_limit_leaves"] += 1
-                else:
-                    stats["no_move_leaves"] += 1
-
+                stats["depth_limit_leaves"] += 1
                 return evaluate(board, reserves, player, opponent, current_player)
+            
+            valid_moves = get_valid_moves(board, reserves, current_player)
+            
+            if not valid_moves:
+                stats["evaluation_leaves"] += 1
+                stats["no_move_leaves"] += 1
+                return evaluate(board, reserves, player, opponent, current_player)
+
+            valid_moves.sort(key=sortKey)
 
             # Position is being expanded
             stats["expanded_nodes"] += 1
@@ -259,6 +261,7 @@ class StudentAgent(Agent):
                 return beta
 
         def get_best_move(board, reserves, player, opponent, depth, stats, available_scores):
+            nonlocal immediate_win_found
             best_val, best_move = -np.inf, None
             timed_out = False
 
@@ -281,6 +284,7 @@ class StudentAgent(Agent):
                     if winner == player:
                         val = WIN + depth
                         stats["immediate_win_found"] = True
+                        immediate_win_found = True
                     elif winner == opponent:
                         val = -WIN - depth
                     else:
@@ -352,14 +356,12 @@ class StudentAgent(Agent):
                 # pick best move among completed root moves at current depth, already sorted
                 if move is not None:
                     best_move, best_val, best_move_depth = move, val, depth
-                # if available_scores:
-                #     best_move, best_val, best_move_depth = max(available_scores.values(), key=lambda x: x[1])
                 stats["completed"] = False
 
             finalize_iteration_stats(stats, iteration_start)
             iterations.append(stats)
 
-            if not iteration_completed or stats["immediate_win_found"]:
+            if not iteration_completed or immediate_win_found:
                 break
 
         used_random_fallback = best_move is None

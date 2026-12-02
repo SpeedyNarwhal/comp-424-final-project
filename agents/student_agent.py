@@ -165,6 +165,7 @@ class StudentAgent(Agent):
                 return beta
 
         def get_best_move(board, reserves, player, opponent, depth, available_scores):
+            nonlocal immediate_win_found
             best_val, best_move = -np.inf, None
             timed_out = False
 
@@ -182,6 +183,7 @@ class StudentAgent(Agent):
                     winner = check_winner(b, player)
                     if winner == player:
                         val = WIN + depth
+                        immediate_win_found = True
                     elif winner == opponent:
                         val = -WIN - depth
                     else:
