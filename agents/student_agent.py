@@ -133,7 +133,6 @@ class StudentAgent(Agent):
             is_over, winner, _ = check_endgame(board, reserves, current_player, ply)
             if is_over:
                 if winner == player:
-                    immediate_win_found = True
                     return WIN + depth
                 elif winner == opponent:
                     return -WIN - depth
@@ -151,7 +150,7 @@ class StudentAgent(Agent):
                 return evaluate(board, reserves, player, opponent, current_player)
 
             if maximizing:
-                for move_index, move in enumerate(valid_moves, start=1):
+                for move in valid_moves:
                     check_time()
                     b, r = copy_state(board, reserves)
                     execute_move(b, r, current_player, move)
@@ -161,7 +160,7 @@ class StudentAgent(Agent):
                         return beta
                 return alpha
             else:
-                for move_index, move in enumerate(valid_moves, start=1):
+                for move in valid_moves:
                     check_time()
                     b, r = copy_state(board, reserves)
                     execute_move(b, r, current_player, move)
@@ -211,7 +210,7 @@ class StudentAgent(Agent):
             return best_val, best_move, not timed_out
 
         # IDS where we update the val of each move at each depth
-        best_val, best_move = -np.inf, None
+        best_move = None
 
         available_scores = {}
 
@@ -219,25 +218,21 @@ class StudentAgent(Agent):
 
             try:
                 check_time()
-                val, move, iteration_completed = get_best_move(board, reserves, player, opponent, depth, available_scores)
+                _, move, iteration_completed = get_best_move(board, reserves, player, opponent, depth, available_scores)
 
             except SearchTimeout:
                 # Timeout happened before get_best_move could start
-                val, move = -np.inf, None
+                move = None
                 iteration_completed = False
 
             if iteration_completed:
                 # Depth completed, always take best move
-                best_val, best_move = val, move
+                best_move = move
 
             else:
-                # Depth didnt complete, only use result if better than previous depth's best move
-                timed_out = True
                 # pick best move among completed root moves at current depth, already sorted
                 if move is not None:
-                    best_move, best_val, best_move_depth = move, val, depth
-                # if available_scores:
-                #     best_move, best_val, best_move_depth = max(available_scores.values(), key=lambda x: x[1])
+                    best_move = move
 
             if not iteration_completed or immediate_win_found:
                 break
