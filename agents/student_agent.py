@@ -144,10 +144,6 @@ class StudentAgent(Agent):
             if not valid_moves: return evaluate(board, reserves, player, opponent, current_player)
             valid_moves.sort(key=sortKey)
 
-            check_time()
-            if depth == 0 or not valid_moves:
-                return evaluate(board, reserves, player, opponent, current_player)
-
             if maximizing:
                 for move in valid_moves:
                     check_time()
