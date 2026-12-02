@@ -6,7 +6,6 @@ from helpers import (Move, get_valid_moves, execute_move, check_winner,
 from constants import *
 import numpy as np
 import time
-import json
 
 MAX_DEPTH = 10
 WIN = 10 ** 6   # score heuristic value

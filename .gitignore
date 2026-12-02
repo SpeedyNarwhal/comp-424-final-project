@@ -24,10 +24,13 @@
 !/agents/random_agent.py
 !/agents/greedy_agent.py
 !/agents/human_agent.py
+!/agents/alphabeta_agent.py
+!/agents/mcts_agent.py
 !/agents/student_agent.py
 !/agents/student_agent_2.py
 !/agents/student_agent_new.py
 !/agents/student_agent_stats.py
+
 
 !/testing/
 /testing/*
