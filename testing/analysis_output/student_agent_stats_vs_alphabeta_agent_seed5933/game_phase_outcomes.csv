@@ -1,0 +1,4 @@
+phase,games,wins,draws,losses,win_rate_pct,match_points_pct,share_of_all_wins_pct,mean_ending_ply,mean_win_ply
+Opening,5,5,0,0,100.0,100.0,55.56,26.4,26.4
+Middle,2,2,0,0,100.0,100.0,22.22,38.5,38.5
+Endgame,23,2,21,0,8.7,54.35,22.22,97.65,73

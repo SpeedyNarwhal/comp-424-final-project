@@ -84,6 +84,21 @@ def get_outcome(winner, agent_seat):
         return "draw", 0.5
     return "loss", 0.0
 
+def get_game_phase(ply):
+    try:
+        ply = int(ply)
+    except (TypeError, ValueError):
+        return None
+
+    if 1 <= ply <= 33:
+        return "Opening"
+    elif 34 <= ply <= 66:
+        return "Middle"
+    elif 67 <= ply <= 100:
+        return "Endgame"
+
+    return None
+
 def percentile(values, fraction):
     ordered = sorted(values)
     position = (len(ordered) - 1) * fraction
@@ -193,6 +208,9 @@ def analyze_records(records, target_agent="student_agent"):
         },
         "times": [],
         "phase_times": {phase: [] for phase in PHASES},
+        "game_phase_results": {phase: empty_group() for phase in PHASES},
+        "game_phase_ending_plies": {phase: [] for phase in PHASES},
+        "game_phase_win_plies": {phase: [] for phase in PHASES},
         "progress_times": defaultdict(list),
         "plies": [],
         "strikes": 0,
@@ -256,6 +274,20 @@ def analyze_records(records, target_agent="student_agent"):
         stats["reasons"][reason][outcome] += 1
 
         update_group(stats["seats"][agent_seat], record, outcome, points)
+
+        # Group completed game outcomes by the ply on which the game ended
+        end_ply = record.get("plies")
+        phase = get_game_phase(end_ply)
+
+        if phase is not None:
+            end_ply = int(end_ply)
+
+            update_group(stats["game_phase_results"][phase], record, outcome, points)
+
+            stats["game_phase_ending_plies"][phase].append(end_ply)
+
+            if outcome == "win":
+                stats["game_phase_win_plies"][phase].append(end_ply)
 
         stats["strikes"] += record.get("strikes", {}).get(str(agent_seat), 0)
         if outcome == "loss" and reason in FORFEIT_REASONS:
@@ -322,19 +354,14 @@ def analyze_records(records, target_agent="student_agent"):
             agent_time = float(agent_time)
             stats["times"].append(agent_time)
 
-            # Relative game progress: 0.0 at the start, approximately 1.0 at the end
             ply = move.get("ply", 0)
+            phase = get_game_phase(ply + 1)
+
+            if phase is not None:
+                stats["phase_times"][phase].append(agent_time)
+
             progress = min(max(ply / max(total_plies - 1, 1), 0.0), 1.0)
 
-            if progress < 1 / 3:
-                phase = "Opening"
-            elif progress < 2 / 3:
-                phase = "Middle"
-            else:
-                phase = "Endgame"
-            stats["phase_times"][phase].append(agent_time)
-
-            # Put the move in a 10%-wide game-progress bucket for the trend plot
             progress_bin = min(int(progress * 10), 9)
             stats["progress_times"][progress_bin].append(agent_time)
 
@@ -502,6 +529,52 @@ def write_breakdown_tables(output_dir, stats):
          "wins", "draws", "losses", "match_points_pct"],
     )
 
+    game_phase_rows = []
+    for phase in PHASES:
+        group = stats["game_phase_results"][phase]
+
+        if group["games"] == 0:
+            continue
+
+        ending_plies = stats["game_phase_ending_plies"][phase]
+        winning_plies = stats["game_phase_win_plies"][phase]
+
+        game_phase_rows.append({
+            "phase": phase,
+            "games": group["games"],
+            "wins": group["wins"],
+            "draws": group["draws"],
+            "losses": group["losses"],
+            "win_rate_pct": round(100 * group["wins"] / group["games"], 2),
+            "match_points_pct": round(group_match_points(group), 2),
+            "share_of_all_wins_pct": (
+                round(100 * group["wins"] / stats["wins"], 2)
+                if stats["wins"] else 0.0
+            ),
+            "mean_ending_ply": round(statistics.mean(ending_plies), 2),
+            "mean_win_ply": (
+                round(statistics.mean(winning_plies), 2)
+                if winning_plies else None
+            ),
+        })
+
+    write_csv(
+        output_dir / "game_phase_outcomes.csv",
+        game_phase_rows,
+        [
+            "phase",
+            "games",
+            "wins",
+            "draws",
+            "losses",
+            "win_rate_pct",
+            "match_points_pct",
+            "share_of_all_wins_pct",
+            "mean_ending_ply",
+            "mean_win_ply",
+        ],
+    )
+
     phase_rows = []
     for phase in PHASES:
         values = stats["phase_times"][phase]
@@ -518,6 +591,43 @@ def write_breakdown_tables(output_dir, stats):
         output_dir / "phase_times.csv",
         phase_rows,
         ["phase", "moves", "mean_time_s", "median_time_s", "p95_time_s", "max_time_s"],
+    )
+
+    seat_rows = []
+    for seat in (1, 2):
+        group = stats["seats"][seat]
+        games = group["games"]
+
+        seat_rows.append({
+            "seat": f"P{seat}",
+            "games": games,
+            "wins": group["wins"],
+            "draws": group["draws"],
+            "losses": group["losses"],
+            "win_rate_pct": (
+                round(100 * group["wins"] / games, 2)
+                if games else None
+            ),
+            "match_points_pct": round(group_match_points(group), 2),
+            "share_of_all_wins_pct": (
+                round(100 * group["wins"] / stats["wins"], 2)
+                if stats["wins"] else 0.0
+            ),
+        })
+
+    write_csv(
+        output_dir / "seat_breakdown.csv",
+        seat_rows,
+        [
+            "seat",
+            "games",
+            "wins",
+            "draws",
+            "losses",
+            "win_rate_pct",
+            "match_points_pct",
+            "share_of_all_wins_pct",
+        ],
     )
 
     move_rows = []

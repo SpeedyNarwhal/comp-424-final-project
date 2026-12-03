@@ -102,7 +102,15 @@ def run_simulation(player, opponent, num_runs, seed):
 if __name__ == "__main__":
     
     seed = random.randint(0, 10000)
-    num_runs = 6
+    num_runs = 30
 
-    run_simulation("student_agent", "mcts_agent", num_runs=num_runs, seed=seed)
+    #run_simulation("student_agent_stats", "alphabeta_agent", num_runs=num_runs, seed=seed)
+
+    #run_simulation("student_agent_stats", "student_agent_simple", num_runs=num_runs, seed=seed)
+
+    #run_simulation("student_agent_stats", "mcts_agent", num_runs=((num_runs // 2) - 1), seed=5933)
+
+    run_simulation("student_agent_simple", "alphabeta_agent", num_runs=num_runs, seed=5933)
+
+
 

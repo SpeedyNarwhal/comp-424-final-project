@@ -10,7 +10,8 @@ import json
 
 MAX_DEPTH = 10
 WIN = 10 ** 6   # score heuristic value
-MARGIN = 0.2    # TODO: establish a good margin (do this at the end)
+THREAT_SCORE = WIN / 10
+TIME_BUDGETS = (1.99, 1.90, 1.80)
 PIECE_WEIGHT = (1, 3, 6)  # for small, medium & large pieces in reserve, we can tweak this later
 
 class SearchTimeout(Exception): pass
@@ -82,7 +83,7 @@ def finalize_iteration_stats(stats, iteration_start):
         stats["pruned_child_fraction"] = 0.0
 
 
-@register_agent("student_agent_2")          # do not change this string
+@register_agent("student_agent_no_sort")          # do not change this string
 class StudentAgent(Agent):
     def __init__(self):
         """Set up your agent. This runs once per game, before the first move, and must finish
@@ -90,6 +91,7 @@ class StudentAgent(Agent):
         super().__init__()
         self.name = "StudentAgent"
         self.turn_count = 0
+        self.time_overruns = 0
 
         # TODO: Take advantage of this 30 seconds to set up agent
 
@@ -109,28 +111,80 @@ class StudentAgent(Agent):
         root_ply = 2 * self.turn_count + player - 1
         self.turn_count += 1
 
-        deadline = start + STEP_TIME_LIMIT - MARGIN
+        immediate_win_found = False
+
+        # Move ordering: prioritize cells that are part of more live lines (no obstacle)
+        ownersIni, _ =  top_view(board)
+        livelines = [line for line in LINES if all(ownersIni[r, c] != OBSTACLE for r, c in line)]
+        cellVal = {(row, col): sum((row, col) in line for line in livelines)
+                   for row in range(BOARD_SIZE) for col in range(BOARD_SIZE)}
+
+        def sortKey(move):
+            return -cellVal[move.dest]
+
+        time_budget = TIME_BUDGETS[self.time_overruns]
+        deadline = start + time_budget
         def check_time():
             if time.perf_counter() >= deadline: raise SearchTimeout()
 
-
-        def evaluate(board, reserves, player, opponent):
+        def evaluate(board, reserves, player, opponent, current):
             check_time()
-
             owners, sizes = top_view(board)
+
+            def biggest_piece(player):
+                """Return size of the biggest piece <player> can still place."""
+                usable = []
+
+                for size in (SMALL, MEDIUM, LARGE):
+                    has_destination = np.any((owners != OBSTACLE) & (sizes < size))
+
+                    # Reserves that can be moved somewhere
+                    if reserves[player, size] > 0 and has_destination:
+                        usable.append(size)
+
+                    # Board pieces that can be moved somewhere
+                    if ALLOW_MOVES and has_destination:
+                        if np.any((owners == player) & (sizes == size)):
+                            usable.append(size)
+
+                return max(usable, default=-1) # -1 if no valid moves
+
+            biggest_pieces = {player: biggest_piece(player), opponent: biggest_piece(opponent)}
+
+            def line_score(player, opponent, cells):
+                """Value of a line for player."""
+                value = 0
+                count = 0
+                for owner, size in cells:
+                    if owner == opponent and size >= biggest_pieces[player]:
+                        return 0, count # opp piece that cannot be covered blocks the whole line
+                    elif owner == player:
+                        # a coverable piece is slightly less valuable
+                        value += 1 if size >= biggest_pieces[opponent] else 0.75 # can tweak later
+                        count += 1
+                return (10 ** value if count else 0), count
+
             score = 0
-
+            pThreats = 0
+            oThreats = 0
             for line in LINES:
-                cells = [owners[row, col] for row, col in line]
-                if OBSTACLE in cells:
-                    continue
-                mine, opp = cells.count(player), cells.count(opponent)
-                if mine and not opp:
-                    score += 10 ** mine
-                elif opp and not mine:
-                    score -= 10 ** opp
-            return score
+                cells = [(owners[row, col], sizes[row, col]) for row, col in line]
+                if all(owner != OBSTACLE for owner, _ in cells):
+                    playerScore, playerCount = line_score(player, opponent, cells)
+                    oppScore, oppCount = line_score(opponent, player, cells)
+                    score += playerScore - oppScore
 
+                    if playerScore > 0 and playerCount == WIN_LENGTH - 1: pThreats += 1
+                    if oppScore > 0 and oppCount == WIN_LENGTH - 1: oThreats += 1
+
+            if current == player:
+                if pThreats: score += THREAT_SCORE
+                elif oThreats >= 2: score -= THREAT_SCORE
+            else:
+                if oThreats: score -= THREAT_SCORE
+                elif pThreats >= 2: score += THREAT_SCORE
+
+            return score
 
         def alphabeta(board, reserves, player, opponent, depth, alpha, beta, maximizing, ply, stats):
             check_time()
@@ -157,19 +211,19 @@ class StudentAgent(Agent):
                     return 0
 
             check_time()
-            valid_moves = get_valid_moves(board, reserves, current_player)
-            # TODO: Order moves to paximize pruning
-
-            check_time()
-            if depth == 0 or not valid_moves:
+            if depth == 0:
                 stats["evaluation_leaves"] += 1
+                stats["depth_limit_leaves"] += 1
+                return evaluate(board, reserves, player, opponent, current_player)
+            
+            valid_moves = get_valid_moves(board, reserves, current_player)
+            
+            if not valid_moves:
+                stats["evaluation_leaves"] += 1
+                stats["no_move_leaves"] += 1
+                return evaluate(board, reserves, player, opponent, current_player)
 
-                if depth == 0:
-                    stats["depth_limit_leaves"] += 1
-                else:
-                    stats["no_move_leaves"] += 1
-
-                return evaluate(board, reserves, player, opponent)
+            #valid_moves.sort(key=sortKey)
 
             # Position is being expanded
             stats["expanded_nodes"] += 1
@@ -207,12 +261,13 @@ class StudentAgent(Agent):
                 return beta
 
         def get_best_move(board, reserves, player, opponent, depth, stats, available_scores):
+            nonlocal immediate_win_found
             best_val, best_move = -np.inf, None
             timed_out = False
 
             root_moves = get_valid_moves(board, reserves, player)
-
-            root_moves.sort(key=lambda m: available_scores.get(repr(m), (None, -np.inf, depth))[1], reverse=True)
+            #root_moves.sort(key=sortKey) # static order first
+            #root_moves.sort(key=lambda m: available_scores.get(repr(m), (None, -np.inf, depth))[1], reverse=True)
 
             stats["root_legal_moves"] = len(root_moves)
 
@@ -229,6 +284,7 @@ class StudentAgent(Agent):
                     if winner == player:
                         val = WIN + depth
                         stats["immediate_win_found"] = True
+                        immediate_win_found = True
                     elif winner == opponent:
                         val = -WIN - depth
                     else:
@@ -272,7 +328,7 @@ class StudentAgent(Agent):
         timed_out = False
         available_scores = {}
 
-        for depth in range(2, MAX_DEPTH + 1):
+        for depth in range(1, MAX_DEPTH + 1):
             iteration_start = time.perf_counter()
             stats = make_iteration_stats(depth)
             attempted_depth = depth
@@ -297,16 +353,15 @@ class StudentAgent(Agent):
             else:
                 # Depth didnt complete, only use result if better than previous depth's best move
                 timed_out = True
-
-                if available_scores:
-                    best_move, best_val, best_move_depth = max(available_scores.values(), key=lambda x: x[1])
-
+                # pick best move among completed root moves at current depth, already sorted
+                if move is not None:
+                    best_move, best_val, best_move_depth = move, val, depth
                 stats["completed"] = False
 
             finalize_iteration_stats(stats, iteration_start)
             iterations.append(stats)
 
-            if not iteration_completed or stats["immediate_win_found"]:
+            if not iteration_completed or immediate_win_found:
                 break
 
         used_random_fallback = best_move is None
@@ -324,7 +379,7 @@ class StudentAgent(Agent):
             "chosen_move_depth": best_move_depth,
             "timed_out": timed_out,
 
-            "time_budget_s": round(STEP_TIME_LIMIT - MARGIN, 6),
+            "time_budget_s": round(time_budget, 6),
             "elapsed_s": round(time.perf_counter() - start, 6),
 
             "chosen_move": repr(chosen_move),
@@ -335,5 +390,11 @@ class StudentAgent(Agent):
         }
 
         print("SEARCH_STATS " + json.dumps(search_record), flush=True)
+
+        # Check if we got a time strike
+        step_elapsed = time.perf_counter() - start
+
+        if step_elapsed > STEP_TIME_LIMIT:
+            self.time_overruns = min(self.time_overruns + 1, len(TIME_BUDGETS) - 1)
 
         return chosen_move

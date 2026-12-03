@@ -1,0 +1,7 @@
+move_type,piece_size,count
+Board move,Large,690
+Board move,Medium,250
+Board move,Small,50
+Placement,Large,88
+Placement,Medium,70
+Placement,Small,80

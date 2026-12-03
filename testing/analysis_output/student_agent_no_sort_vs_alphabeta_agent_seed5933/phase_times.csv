@@ -1,0 +1,4 @@
+phase,moves,mean_time_s,median_time_s,p95_time_s,max_time_s
+Opening,427,1.9856,1.9903,1.9905,1.9908
+Middle,322,1.9841,1.9903,1.9905,1.9907
+Endgame,280,1.8895,1.9903,1.9905,1.9909

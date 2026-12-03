@@ -1,0 +1,4 @@
+depth,iterations,completed,timed_out,timeout_pct,mean_iteration_time_s,median_iteration_time_s,p95_iteration_time_s,max_iteration_time_s,mean_nodes,total_nodes,mean_expanded_nodes,mean_evaluation_leaves,mean_branching_factor,mean_max_branching_factor,mean_alpha_beta_cutoffs,total_alpha_beta_cutoffs,mean_children_pruned,total_children_pruned,mean_pruned_child_fraction,mean_cutoff_move_index,mean_root_coverage_pct,immediate_win_iterations
+1,622,622,0,0.0,0.0188,0.0197,0.0248,0.0398,48.18,29969,0.0,48.18,0.0,0.0,0.0,0,0.0,0,0.0,,91.03,99
+2,523,523,0,0.0,0.958,0.9542,1.218,1.6622,2728.21,1426854,52.77,2672.99,50.775,54.59,0.0,0,0.0,0,0.0,,100.0,0
+3,523,0,523,100.0,1.0115,1.0135,1.2765,1.352,3034.83,1587217,239.37,2774.8,55.216,60.61,216.63,113297,9931.35,5194096,0.718,11.598,9.02,0

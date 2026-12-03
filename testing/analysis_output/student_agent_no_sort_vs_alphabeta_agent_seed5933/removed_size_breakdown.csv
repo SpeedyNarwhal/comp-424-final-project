@@ -1,0 +1,4 @@
+removed_piece_size,games,seed_configurations,wins,draws,losses,match_points_pct
+Small,8,4,1,6,1,50.0
+Medium,20,10,1,9,10,27.5
+Large,2,1,1,1,0,75.0

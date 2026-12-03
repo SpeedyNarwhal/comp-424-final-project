@@ -27,9 +27,10 @@
 !/agents/alphabeta_agent.py
 !/agents/mcts_agent.py
 !/agents/student_agent.py
-!/agents/student_agent_2.py
+!/agents/student_agent_simple.py
 !/agents/student_agent_new.py
 !/agents/student_agent_stats.py
+!/agents/student_agent_no_sort.py
 
 
 !/testing/
